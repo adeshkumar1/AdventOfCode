@@ -13,18 +13,18 @@
 
 using namespace std;
 
-enum class location_type { DECLARATION, OFFSET, EQUAL, BETWEEN, DERIVED };
+enum class location_type { DECLARATION, OFFSET, BETWEEN };
 
 struct location_description {
     location_type type;
     string from = "";
     string to = "";
-    int x = INT_MAX;
-    int y = INT_MAX;
+    double x = -1;
+    double y = -1;
 };
 
-optional<pair<int, int>>
-dfs(const string &location, unordered_map<string, pair<int, int>> &memo,
+pair<double, double>
+dfs(const string &location, unordered_map<string, pair<double, double>> &memo,
     unordered_map<string, vector<location_description>> &locations,
     unordered_set<string> &in_transit) {
 
@@ -33,9 +33,7 @@ dfs(const string &location, unordered_map<string, pair<int, int>> &memo,
     }
 
     if (in_transit.count(location))
-        return nullopt;
-
-    cout << location << endl;
+        return {-1, -1};
 
     in_transit.insert(location);
 
@@ -48,65 +46,90 @@ dfs(const string &location, unordered_map<string, pair<int, int>> &memo,
         if (desc.type == location_type::DECLARATION) {
             memo[location] = {desc.x, desc.y};
             done = true;
-
         } else if (desc.type == location_type::OFFSET) {
             auto pair = dfs(desc.from, memo, locations, in_transit);
-            if (pair.has_value()) {
-                memo[location] = {pair->first + desc.x, pair->second + desc.y};
-                done = true;
+            if (pair.first == -1 && pair.second == -1) {
+                continue;
             }
+            memo[location] = {pair.first + desc.x, pair.second + desc.y};
+            done = true;
         } else if (desc.type == location_type::BETWEEN) {
             auto pair1 = dfs(desc.from, memo, locations, in_transit);
+            if (pair1.first == -1 && pair1.second == -1) {
+                continue;
+            }
             auto pair2 = dfs(desc.to, memo, locations, in_transit);
-            if (pair1.has_value() && pair2.has_value()) {
-                memo[location] = {(pair1->first + pair2->first) / 2,
-                                  (pair1->second + pair2->second) / 2};
-                done = true;
+            if (pair2.first == -1 && pair2.second == -1) {
+                continue;
             }
-        } else if (desc.type == location_type::DERIVED) {
-            auto pair1 = dfs(desc.from, memo, locations, in_transit);
-            auto pair2 = dfs(desc.to, memo, locations, in_transit);
-            if (pair1.has_value() && pair2.has_value()) {
-                memo[location] = {2 * pair1->first - pair2->first,
-                                  2 * pair1->second - pair2->second};
-                done = true;
+            memo[location] = {(pair1.first + pair2.first) / 2.0,
+                              (pair1.second + pair2.second) / 2.0};
+            done = true;
+        }
+    }
+    in_transit.erase(location);
+
+    return memo[location];
+}
+
+pair<double, double>
+part1(unordered_map<string, vector<location_description>> &locations) {
+    unordered_map<string, pair<double, double>> memo;
+    unordered_set<string> in_transit;
+    return dfs("SHOVEL", memo, locations, in_transit);
+}
+
+pair<double, double>
+part2(unordered_map<string, location_description> &locations,
+      unordered_map<string, int> &location_idx) {
+    vector<vector<double>> rows;
+    int column_size = location_idx.size() + 2;
+
+    for (const auto &[location, description] : locations) {
+        vector<double> row(column_size);
+
+        if (description.type == location_type::BETWEEN) {
+            row[location_idx[location]] = 2;
+            row[location_idx[description.from]] = -1;
+            row[location_idx[description.to]] = -1;
+        } else if (description.type == location_type::DECLARATION) {
+            row[location_idx[location]] = 1;
+            row[column_size - 2] = description.x;
+            row[column_size - 1] = description.y;
+        } else {
+            row[location_idx[location]] = 1;
+            row[location_idx[description.from]] = -1;
+            row[column_size - 2] = -description.x;
+            row[column_size - 1] = -description.y;
+        }
+
+        rows.push_back(row);
+    }
+
+    for (int c = 0; c < column_size - 2; ++c) {
+        for (int r = 0; r <= c; ++r) {
+            if (rows[r][c] > 0) {
+                swap(rows[c], rows[r]);
+                break;
             }
-        } else if (desc.type == location_type::EQUAL) {
-            auto pair = dfs(desc.from, memo, locations, in_transit);
-            if (pair.has_value()) {
-                memo[location] = *pair;
-                cout << "from equal" << endl;
-                done = true;
-            }
+        }
+        double scale = 1 / (rows[c][c]);
+        for (auto &item : rows[c]) {
+            item *= scale;
+        }
+
+        // double f = rows[r][c];
+
+        for (int r = 0; r < rows.size(); ++r) {
+            if (r == c)
+                continue;
         }
     }
 
-    in_transit.erase(location);
-
-    if (!done) {
-        throw runtime_error("could not solve for location");
-        return nullopt;
-    }
-
-    cout << location << " " << memo[location].first << ","
-         << memo[location].second << endl;
-
-    return memo[location];
-};
-
-pair<int, int>
-solve(unordered_map<string, vector<location_description>> &locations,
-      string target) {
-    unordered_map<string, pair<int, int>> memo;
-    unordered_set<string> in_transit;
-    auto res = dfs(target, memo, locations, in_transit);
-    if (res.has_value()) {
-        return *res;
-    }
-    return {-1, -1};
+    return {};
 }
 
-pair<int, int> parse_pair(string &pair_str) {
+pair<double, double> parse_pair(string &pair_str) {
     size_t idx = pair_str.find(",");
     return {stoi(pair_str.substr(0, idx)), stoi(pair_str.substr(idx + 1))};
 }
@@ -115,6 +138,8 @@ int main() {
     ifstream file("input.txt");
     string line;
 
+    int idx = 0;
+    unordered_map<string, int> location_idx;
     unordered_map<string, vector<location_description>> locations;
     vector<vector<string>> input;
 
@@ -133,6 +158,8 @@ int main() {
     }
 
     for (auto &parts : input) {
+        location_idx[parts[0]] = idx++;
+
         if (parts.size() == 4) { // declaration
             auto cord = parse_pair(parts.back());
             locations[parts[0]].push_back({
@@ -149,56 +176,17 @@ int main() {
                 .x = cord.first,
                 .y = cord.second,
             });
-            locations[parts.back()].push_back({
-                .type = location_type::OFFSET,
-                .from = parts.front(),
-                .x = -cord.first,
-                .y = -cord.second,
-            });
 
         } else { // between
             locations[parts[0]].push_back({.type = location_type::BETWEEN,
                                            .from = parts[3],
                                            .to = parts[5]});
-
-            locations[parts[3]].push_back({
-                .type = location_type::DERIVED,
-                .from = parts.front(),
-                .to = parts.back(),
-            });
-
-            locations[parts.back()].push_back({
-                .type = location_type::DERIVED,
-                .from = parts.front(),
-                .to = parts[3],
-            });
         }
     }
 
-    for (auto &[location, edges] : locations) {
-        sort(edges.begin(), edges.end(),
-             [](const location_description &a, const location_description &b) {
-                 return a.type < b.type;
-             });
+    auto p1_ans = part1(locations);
+    cout << "part1: " << p1_ans.first << "," << p1_ans.second << '\n';
 
-        vector<location_description> derived;
-        for (auto &e : edges) {
-            if (e.type == location_type::DERIVED)
-                derived.push_back(e);
-        }
-        for (int i = 0; i < derived.size(); ++i) {
-            for (int j = i + 1; j < derived.size(); ++j) {
-                if (derived[i].from == derived[j].from) {
-                    locations[derived[i].to].push_back({.from = derived[j].to});
-                    locations[derived[j].to].push_back({.from = derived[i].to});
-                }
-            }
-        }
-    }
-
-    // auto p1_ans = solve(locations, "SHOVEL");
-    // cout << "part1: " << p1_ans.first << "," << p1_ans.second << '\n';
-
-    auto p2_ans = solve(locations, "SWGNWM");
+    auto p2_ans = part2(locations, location_idx);
     cout << "part2: " << p2_ans.first << "," << p2_ans.second << '\n';
 }
