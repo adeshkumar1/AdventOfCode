@@ -79,50 +79,89 @@ part1(unordered_map<string, vector<location_description>> &locations) {
     return dfs("SHOVEL", memo, locations, in_transit);
 }
 
+void print_mat(vector<vector<double>> &rows) {
+    for (auto &row : rows) {
+        for (int i = 0; i < row.size() - 2; ++i) {
+            cout << row[i] << " ";
+        }
+        // cout << accumulate(row.begin(), row.end() - 2, 0.0) << " ";
+        cout << " | " << row[row.size() - 2] << " " << row[row.size() - 1];
+        cout << endl;
+    }
+}
+
 pair<double, double>
-part2(unordered_map<string, location_description> &locations,
+part2(unordered_map<string, vector<location_description>> &locations,
       unordered_map<string, int> &location_idx) {
     vector<vector<double>> rows;
     int column_size = location_idx.size() + 2;
 
-    for (const auto &[location, description] : locations) {
-        vector<double> row(column_size);
+    for (const auto &[location, descriptions] : locations) {
+        for (auto &description : descriptions) {
+            vector<double> row(column_size);
 
-        if (description.type == location_type::BETWEEN) {
-            row[location_idx[location]] = 2;
-            row[location_idx[description.from]] = -1;
-            row[location_idx[description.to]] = -1;
-        } else if (description.type == location_type::DECLARATION) {
-            row[location_idx[location]] = 1;
-            row[column_size - 2] = description.x;
-            row[column_size - 1] = description.y;
-        } else {
-            row[location_idx[location]] = 1;
-            row[location_idx[description.from]] = -1;
-            row[column_size - 2] = -description.x;
-            row[column_size - 1] = -description.y;
+            if (description.type == location_type::BETWEEN) {
+                row[location_idx[location]] = 2;
+                row[location_idx[description.from]] = -1;
+                row[location_idx[description.to]] = -1;
+            } else if (description.type == location_type::DECLARATION) {
+                row[location_idx[location]] = 1;
+                row[column_size - 2] = description.x;
+                row[column_size - 1] = description.y;
+            } else {
+                row[location_idx[location]] = 1;
+                row[location_idx[description.from]] = -1;
+                row[column_size - 2] = description.x;
+                row[column_size - 1] = description.y;
+            }
+
+            rows.push_back(row);
         }
-
-        rows.push_back(row);
     }
 
-    for (int c = 0; c < column_size - 2; ++c) {
-        for (int r = 0; r <= c; ++r) {
-            if (rows[r][c] > 0) {
-                swap(rows[c], rows[r]);
+    int row_size = rows.size();
+
+    for (int r = 0, c = 0; r < row_size && c < column_size - 2; ++r, ++c) {
+        int to_swap = INT_MAX;
+
+        for (int swap_row = r; swap_row < row_size; ++swap_row) {
+            if (rows[swap_row][c] != 0) {
+                to_swap = swap_row;
                 break;
             }
         }
-        double scale = 1 / (rows[c][c]);
-        for (auto &item : rows[c]) {
-            item *= scale;
+
+        if (to_swap == INT_MAX) { // all rows have 0 for this col
+            r--;
+            continue;
         }
 
-        // double f = rows[r][c];
+        swap(rows[to_swap], rows[r]);
 
-        for (int r = 0; r < rows.size(); ++r) {
-            if (r == c)
+        double scalar = 1.0 / (rows[r][c]);
+        for (double &val : rows[r]) {
+            val *= scalar;
+        }
+
+        for (int row_to_zero = 0; row_to_zero < row_size; ++row_to_zero) {
+            if (row_to_zero == r)
                 continue;
+
+            double orig_row_scalar = rows[row_to_zero][c];
+            for (int i = 0; i < rows[row_to_zero].size(); ++i) {
+                rows[row_to_zero][i] -= orig_row_scalar * rows[r][i];
+            }
+        }
+    }
+
+    // print_mat(rows);
+
+    for (auto &row : rows) {
+        if (row[location_idx["X"]] != 0.0) {
+            // for (auto &v : row) {
+            //     cout << v << " ";
+            // }
+            return {row[row.size() - 2], row[row.size() - 1]};
         }
     }
 
@@ -130,7 +169,7 @@ part2(unordered_map<string, location_description> &locations,
 }
 
 pair<double, double> parse_pair(string &pair_str) {
-    size_t idx = pair_str.find(",");
+    size_t idx = pair_str.find(',');
     return {stoi(pair_str.substr(0, idx)), stoi(pair_str.substr(idx + 1))};
 }
 
@@ -158,7 +197,9 @@ int main() {
     }
 
     for (auto &parts : input) {
-        location_idx[parts[0]] = idx++;
+        if (!location_idx.count(parts[0])) {
+            location_idx[parts[0]] = idx++;
+        }
 
         if (parts.size() == 4) { // declaration
             auto cord = parse_pair(parts.back());
@@ -177,16 +218,27 @@ int main() {
                 .y = cord.second,
             });
 
+            if (!location_idx.count(parts.back())) {
+                location_idx[parts.back()] = idx++;
+            }
+
         } else { // between
             locations[parts[0]].push_back({.type = location_type::BETWEEN,
                                            .from = parts[3],
                                            .to = parts[5]});
+
+            if (!location_idx.count(parts[3])) {
+                location_idx[parts[3]] = idx++;
+            }
+            if (!location_idx.count(parts[5])) {
+                location_idx[parts[5]] = idx++;
+            }
         }
     }
 
-    auto p1_ans = part1(locations);
-    cout << "part1: " << p1_ans.first << "," << p1_ans.second << '\n';
+    // auto p1_ans = part1(locations);
+    // cout << "part1: " << p1_ans.first << "," << p1_ans.second << '\n';
 
     auto p2_ans = part2(locations, location_idx);
-    cout << "part2: " << p2_ans.first << "," << p2_ans.second << '\n';
+    cout << endl << "part2: " << p2_ans.first << "," << p2_ans.second << '\n';
 }
