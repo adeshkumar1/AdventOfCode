@@ -236,8 +236,8 @@ int main() {
         }
     }
 
-    // auto p1_ans = part1(locations);
-    // cout << "part1: " << p1_ans.first << "," << p1_ans.second << '\n';
+    auto p1_ans = part1(locations);
+    cout << "part1: " << p1_ans.first << "," << p1_ans.second << '\n';
 
     auto p2_ans = part2(locations, location_idx);
     cout << "part2: " << p2_ans.first << "," << p2_ans.second << '\n';
