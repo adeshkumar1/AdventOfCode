@@ -14,7 +14,7 @@
 
 using namespace std;
 
-string part1(string &seed, long password_start, int password_length) {
+string part1(string &seed, int password_start, int password_length) {
     string extended = seed;
 
     int idx = 0;
@@ -52,7 +52,7 @@ int main() {
     }
 
     string seed = input[0].back();
-    long password_start = stoi(input[1].back()) + 100000000000000;
+    int password_start = stoi(input[1].back());
     int password_length = stoi(input[2].back());
 
     string password = part1(seed, password_start, password_length);
