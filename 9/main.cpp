@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iostream>
 #include <unordered_map>
+#include <vector>
 
 using namespace std;
 
@@ -26,7 +27,7 @@ long long print_time(vector<vector<char>> &grid) {
 }
 
 int fill_in(vector<vector<char>> &grid, array<array<int, 2>, 4> neighbors,
-            int row, int col) {
+            int row, int col, int period_count, int letter_count) {
     array<int, 2> empty = {-1, -1};
 
     auto [right, left, bottom, top] = neighbors;
@@ -38,7 +39,37 @@ int fill_in(vector<vector<char>> &grid, array<array<int, 2>, 4> neighbors,
         top != empty ? grid[top[0]][top[1]] : '?',
     };
 
-    string connects_below = ".|F&";
+    if (letter_count >= 2) {
+        string connects_below = "|F7";
+        string connects_above = "|LJ";
+        string connects_left = "-7J";
+        string connects_right = "-FL";
+
+        if (connects_below.find(top_char) != string::npos &&
+            connects_above.find(bottom_char) != string::npos) {
+            grid[row][col] = '|';
+        } else if (connects_right.find(left_char) != string::npos &&
+                   connects_left.find(right_char) != string::npos) {
+            grid[row][col] = '-';
+        } else if (connects_left.find(right_char) != string::npos &&
+                   connects_above.find(bottom_char) != string::npos) {
+            grid[row][col] = 'F';
+        } else if (connects_right.find(left_char) != string::npos &&
+                   connects_above.find(bottom_char) != string::npos) {
+            grid[row][col] = '7';
+        } else if (connects_below.find(top_char) != string::npos &&
+                   connects_left.find(right_char) != string::npos) {
+            grid[row][col] = 'L';
+        } else if (connects_below.find(top_char) != string::npos &&
+                   connects_right.find(left_char) != string::npos) {
+            grid[row][col] = 'J';
+        }
+
+        if (grid[row][col] != '.')
+            return true;
+    }
+
+    string connects_below = ".|F7";
     string connects_above = ".|LJ";
     string connects_left = ".-7J";
     string connects_right = ".-FL";
@@ -70,19 +101,18 @@ int fill_in(vector<vector<char>> &grid, array<array<int, 2>, 4> neighbors,
         count++;
         grid[row][col] = 'L';
     }
-
     if (connects_below.find(top_char) != string::npos &&
         connects_right.find(left_char) != string::npos) {
         count++;
         grid[row][col] = 'J';
     }
 
-    if (count != 1)
+    if (count != 1) {
         grid[row][col] = '.';
+        return false;
+    }
 
-    cout << "count: " << count << endl;
-
-    return grid[row][col] != '.';
+    return true;
 }
 
 long long part1(vector<vector<char>> &grid) {
@@ -93,7 +123,8 @@ long long part1(vector<vector<char>> &grid) {
 
         for (int r = 0; r < grid.size(); ++r) {
             for (int c = 0; c < grid[r].size(); ++c) {
-                int count = 0;
+                int letter_count = 0;
+                int period_count = 0;
 
                 array<array<int, 2>, 4> neighbors = {
                     {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}}};
@@ -109,15 +140,21 @@ long long part1(vector<vector<char>> &grid) {
                         neighbors[i][0] = row;
                         neighbors[i][1] = col;
 
-                        count++;
+                        if (grid[row][col] == '.') {
+                            period_count++;
+                        } else {
+                            letter_count++;
+                        }
                     }
                 }
 
-                if (count >= 2) {
-                    printf("(%d, %d)\n", r, c);
-                    // cout << "filled: " << filled << '\n';
-                    filled += fill_in(grid, neighbors, r, c);
-                    // cout << "filled: " << filled << '\n';
+                if (period_count + letter_count >= 2) {
+                    bool res = fill_in(grid, neighbors, r, c, period_count,
+                                      letter_count);
+                    // if (res) {
+                    //     printf("(%d, %d)\n", r, c);
+                    // }
+                    filled += res;
                 }
             }
         }
@@ -128,8 +165,10 @@ long long part1(vector<vector<char>> &grid) {
     return print_time(grid);
 }
 
+long long part2(vector<vector<char>> &grid) { return -1; }
+
 int main() {
-    ifstream file("test.txt");
+    ifstream file("input.txt");
     string line;
 
     vector<vector<char>> grid;
@@ -139,11 +178,16 @@ int main() {
     }
 
     long long ans = part1(grid);
-    cout << '\n';
-    for (auto &vec : grid) {
-        string row(vec.begin(), vec.end());
-        cout << row << endl;
-    }
-    cout << '\n';
+
+    // cout << '\n';
+    // for (auto &vec : grid) {
+    //     string row(vec.begin(), vec.end());
+    //     cout << row << endl;
+    // }
+    // cout << '\n';
+
     cout << "part1: " << ans << endl;
+
+    ans = part2(grid);
+    cout << "part2: " << ans << endl;
 }
