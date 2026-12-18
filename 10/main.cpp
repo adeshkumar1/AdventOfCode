@@ -25,7 +25,6 @@ long long calc_path(vector<vector<char>> &grid) {
     int ROWS = grid.size(), COLS = grid[0].size();
     auto robots = get_robots(grid);
 
-    // vector<vector<bool>> visited(ROWS, vector<bool>(COLS));
     vector<vector<int>> dist(ROWS, vector<int>(COLS, -1));
     
 
@@ -37,7 +36,6 @@ long long calc_path(vector<vector<char>> &grid) {
         deque<pair<int, int>> bfs;
         bfs.emplace_back(r_row, r_col);
 
-        // visited[r_row][r_col] = true;
         dist[r_row][r_col] = 0;
 
         while (!bfs.empty()) {
